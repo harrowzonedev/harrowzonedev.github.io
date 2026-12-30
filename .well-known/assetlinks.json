@@ -1,0 +1,14 @@
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "com.harrowzone.vr",
+   "sha256_cert_fingerprints": [
+    "38:6B:3B:63:94:07:1B:70:CC:6D:21:34:42:EE:B4:AF:19:7D:61:61:5D:05:71:EA:83:F2:BC:FE:31:97:9B:49"
+   ]
+  }
+ }
+]
