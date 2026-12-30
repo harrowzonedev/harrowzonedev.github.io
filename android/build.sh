@@ -35,7 +35,10 @@ RAW=$(ls android/app/build/outputs/apk/release/*.apk | head -n 1)
 "$TOOLS/zipalign" -f -p 4 "$RAW" aligned.apk
 "$TOOLS/apksigner" sign --ks "$KS" --ks-key-alias harrowzone --ks-pass env:KEY_PASS --v2-signing-enabled true --v3-signing-enabled true --out harrow-zone.apk aligned.apk
 rm -f aligned.apk
-REPORT=$("$TOOLS/apksigner" verify -v --print-certs harrow-zone.apk)
+"$TOOLS/apksigner" verify -v harrow-zone.apk
+# For recent Android versions the check above looks at scheme v3 alone. Meta wants v2 as well, which Android 7 and 8 use.
+REPORT=$("$TOOLS/apksigner" verify -v --print-certs --min-sdk-version 24 --max-sdk-version 27 harrow-zone.apk)
+echo "$REPORT"
 grep -q 'v2 scheme (APK Signature Scheme v2): true' <<< "$REPORT" || stop "The app is not signed the way Meta needs it."
 HAVE=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$REPORT" | head -n 1 | tr '[:upper:]' '[:lower:]')
 WANT=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' .well-known/assetlinks.json | tr -d ':' | tr '[:upper:]' '[:lower:]')
