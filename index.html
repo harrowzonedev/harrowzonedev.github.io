@@ -5082,7 +5082,7 @@ function seat(it, fit, max) {
 
 class Item {
   constructor(id, o = {}) {
-    const d = ITEMS[id]; if (!d) throw Error('no item ' + id); this.id = id; this.d = d; this.uid = uid++; this.pose = Pose.mk(); this.scale = 1; this.v = [0, 0, 0]; this.sleep = false; this.lit = 0; this.light = WHITE4; this.sock = null; this.hand = null; this.socks = {}; this.n = o.n ?? (d.k === 'mag' ? d.cap : d.k === 'ammo' ? d.max : d.max || 1); this.dur = o.dur ?? d.dur ?? 100; if (d.cal && (d.k === 'mag' || d.tube)) this.rd = readRuns(d.cal, o.rd) || []; this.pal = o.pal && PALS[o.pal] ? o.pal : null;
+    const d = ITEMS[id]; if (!d) throw Error('no item ' + id); this.id = id; this.d = d; this.uid = uid++; this.pose = Pose.mk(); this.scale = 1; this.v = [0, 0, 0]; this.sleep = false; this.lit = 0; this.light = WHITE4; this.sock = null; this.hand = null; this.socks = {}; if (o.g) this.g = o.g; /* its name among friends, see share.js */ this.n = o.n ?? (d.k === 'mag' ? d.cap : d.k === 'ammo' ? d.max : d.max || 1); this.dur = o.dur ?? d.dur ?? 100; if (d.cal && (d.k === 'mag' || d.tube)) this.rd = readRuns(d.cal, o.rd) || []; this.pal = o.pal && PALS[o.pal] ? o.pal : null;
     if (d.k === 'gun') {
       this.ch = o.ch ?? 0; this.cht = isRd(d.cal, o.ct) ? o.ct : plainRd(d.cal); this.tube = o.tube ?? 0; this.bolt = 0; this.lock = false; this.auto = d.auto; this.kick = { z: 0, p: 0, y: 0, vz: 0, vp: 0, vy: 0 }; this.lampOn = true; this.wear = o.wear ?? 100;
       if (d.mags) this.socks.mag = new Socket(this, 'mag', Pose.mk(d.magP), 'raw', i => d.mags.includes(i.id), { r: .075 });
@@ -5106,9 +5106,9 @@ class Item {
   detach() { const s = this.sock; if (s) { s.item = null; this.sock = null; if (s.tub) delete s.owner.socks[s.name]; } this.scale = 1; }
   place() { const s = this.sock; if (!s) return; const st = seat(this, s.fit, s.max), b = s.pose(); this.pose = Pose.mul(b, st); this.scale = st.s * (s.owner.scale || 1); this.sync(); }
   sync() { for (const s of Object.values(this.socks)) if (s.item) s.item.place(); }
-  drop(v = [0, 0, 0]) { this.detach(); if (this.hand) { this.hand.item = null; this.hand = null; } this.v = v; this.sleep = false; this.lit = 0; this.spin = this.d.k === 'pack' ? null : [rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)]; G.loose.add(this); this.age = 0; this.fall = null; }
+  drop(v = [0, 0, 0]) { this.detach(); if (this.hand) { this.hand.item = null; this.hand = null; } this.v = v; this.sleep = false; this.lit = 0; this.spin = this.d.k === 'pack' ? null : [rnd(-3, 3), rnd(-3, 3), rnd(-3, 3)]; G.loose.add(this); this.age = 0; this.fall = null; this.dn = (this.dn || 0) + 1; }
   remove() { this.detach(); if (this.hand) { this.hand.item = null; this.hand = null; } G.loose.delete(this); }
-  save() { const o = { id: this.id }; if (this.n !== undefined) o.n = this.n; if (this.d.dur) o.dur = Math.round(this.dur); if (this.pal) o.pal = this.pal; if (this.d.k === 'gun') Object.assign(o, { p: 1, ch: this.ch === 2 ? 0 : this.ch, tube: this.tube, wear: Math.round(this.wear * 10) / 10 }); if (this.d.k === 'gun' && this.ch === 1 && this.cht !== plainRd(this.d.cal)) o.ct = this.cht; if (this.rd) { const L = runsOf(this), b = plainRd(this.d.cal); if (L.some(r => r[0] !== b)) o.rd = L.map(r => r.slice()); } const s = {}; for (const k in this.socks) { const q = this.socks[k]; if (!q.item) continue; const c = s[k] = q.item.save(); if (q.tub) c.at = packPose(q.off); if (q.z) c.z = Math.round(q.z * 1000); } if (Object.keys(s).length) o.s = s; return o; }
+  save() { const o = { id: this.id }; if (Item.gid && this.g) o.g = this.g; if (this.n !== undefined) o.n = this.n; if (this.d.dur) o.dur = Math.round(this.dur); if (this.pal) o.pal = this.pal; if (this.d.k === 'gun') Object.assign(o, { p: 1, ch: this.ch === 2 ? 0 : this.ch, tube: this.tube, wear: Math.round(this.wear * 10) / 10 }); if (this.d.k === 'gun' && this.ch === 1 && this.cht !== plainRd(this.d.cal)) o.ct = this.cht; if (this.rd) { const L = runsOf(this), b = plainRd(this.d.cal); if (L.some(r => r[0] !== b)) o.rd = L.map(r => r.slice()); } const s = {}; for (const k in this.socks) { const q = this.socks[k]; if (!q.item) continue; const c = s[k] = q.item.save(); if (q.tub) c.at = packPose(q.off); if (q.z) c.z = Math.round(q.z * 1000); } if (Object.keys(s).length) o.s = s; return o; }
   static load(o) { if (!o || !ITEMS[o.id]) return null; const i = new Item(o.id, o); if (o.s) for (const k in o.s) { const c = Item.load(o.s[k]); if (!c) continue; if (i.d.k === 'pack') { const a = o.s[k].at, t = i.socks[k]; if (a) tubPut(i, c, loadPose(a)); else if (t && t.can(c)) t.put(c); else if (!packAdd(i, c)) Item.spare.push(c); continue; } const t = i.socks[k], w = t && (i.d.k !== 'gun' || t.accept(c)) ? t : i.d.k === 'gun' ? Object.values(i.socks).find(s => s.can(c)) : null; if (w) { if (w.item) w.item.detach(); w.put(c, w === t ? railKeep(i.d, k, o.s[k].z) : 0); } else Item.spare.push(c); } return i; }
   all(fn) { fn(this); for (const s of Object.values(this.socks)) if (s.item) s.item.all(fn); }
   draw(boost) {
@@ -5375,7 +5375,7 @@ function packAdd(pack, it) {
 }
 /* a dropped or thrown item that comes down in an open pack stops where it first touches something */
 function tubCatch(i) {
-  if (i.d.k === 'pack' || i.live) return false; for (const pk of openPacks()) { const T = pk.d.tub; if (V.dist(i.pose.p, pk.pose.p) > .9) continue; const at = Pose.mul(Pose.inv(pk.pose), i.pose), c = Pose.pt(at, i.d.ctr || [0, 0, 0]); if (!inTub(T, c, .01)) continue; const K = solidOf(i, at), r = clearOf(K, tubSolids(pk, i), 9, T, c); if (V.len(r[0]) < .0008) return false; if (r[1] < .006 && V.len(r[0]) < .09) { at.p = V.add(at.p, r[0]); tubPut(pk, i, at); } else { const f = tubFind(pk, i, c); if (!f) return false; tubPut(pk, i, f); } A.play('drop', pk.pose.p, { vol: .25, rate: 1.5 }); if (G.mode === 'hub') G.saveT = 1; return true; } return false;
+  if (i.d.k === 'pack' || i.live) return false; const its = NET.on && inRaid() && i.g && (i.gby ? i.gby !== NET.code : !NET.hosting()); for (const pk of openPacks()) { if (its && pk.g) continue; /* somebody else threw it: his game says where it lands, unless it is my own pack */ const T = pk.d.tub; if (V.dist(i.pose.p, pk.pose.p) > .9) continue; const at = Pose.mul(Pose.inv(pk.pose), i.pose), c = Pose.pt(at, i.d.ctr || [0, 0, 0]); if (!inTub(T, c, .01)) continue; const K = solidOf(i, at), r = clearOf(K, tubSolids(pk, i), 9, T, c); if (V.len(r[0]) < .0008) return false; if (r[1] < .006 && V.len(r[0]) < .09) { at.p = V.add(at.p, r[0]); tubPut(pk, i, at); } else { const f = tubFind(pk, i, c); if (!f) return false; tubPut(pk, i, f); } A.play('drop', pk.pose.p, { vol: .25, rate: 1.5 }); if (G.mode === 'hub') G.saveT = 1; return true; } return false;
 }
 /* how close a hand is to something it could lift a pack by: the handle, or the rim and walls */
 function packReach(it, p) { const T = it.d.tub, l = Pose.toLocal(it.pose, p), hd = V.dist(l, packTop(it.d)), q = [Math.abs(l[0]) - T.w / 2, Math.abs(l[1]) - T.h / 2], z = T.d / 2; let d; if (q[0] < 0 && q[1] < 0) { const rim = Math.min(-q[0], -q[1]); d = l[2] > z ? Math.hypot(rim, l[2] - z) : l[2] > -z ? rim : -z - WALL - l[2] > 0 ? -z - WALL - l[2] : 0; } else d = Math.hypot(Math.max(0, q[0] - WALL), Math.max(0, q[1] - WALL), Math.max(0, Math.abs(l[2]) - z)); return Math.min(d, hd); }
@@ -7530,7 +7530,7 @@ const boxGet = async (code, d) => { const b = await boxOf(code); return JSON.par
    hostiles, everyone else sees and reports to them.
    ============================================================ */
 const NET = { code: '', name: '', friends: [], want: false, ws: null, open: false, up: false, msg: '', peers: new Map(), past: new Set(), host: null, asks: [], typed: '', ready: false, raid: null, sel: null, pvp: false, more: false, tries: 0, box: null };
-const NET_V = 9, NET_ID = 'harrowzone-', NET_MAX = 4, NET_BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs', NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
+const NET_V = 10, NET_ID = 'harrowzone-', NET_MAX = 4, NET_BROKER = 'wss://0.peerjs.com/peerjs?key=peerjs', NET_ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 G.mates = [];
 const now = () => performance.now() / 1000, dash = c => c.length > 3 ? c.slice(0, 3) + '-' + c.slice(3) : c, isCode = c => typeof c === 'string' && /^\d{7}$/.test(c), clean = s => String(s || 'Runner').replace(/[^\w .'-]/g, '').slice(0, 14) || 'Runner';
 const newCode = () => { const a = new Uint32Array(1); let v; do { crypto.getRandomValues(a); v = a[0]; } while (v >= 4290000000); return String(v % 10000000).padStart(7, '0'); }, r3 = v => Math.round(v * 1000) / 1000, r2 = v => Math.round(v * 100) / 100, pk = p => [...p.p.map(r3), ...p.q.map(r3)], unpk = a => Pose.mk(a.slice(0, 3), Q.norm(a.slice(3, 7)));
@@ -7606,13 +7606,13 @@ NET.join = async id => {
 NET.drop = (p, why) => {
   if (NET.peers.get(p.id) !== p) return; NET.peers.delete(p.id); NET.past.add(p.cid); NET.asks = NET.asks.filter(q => q !== p); if (p.link) p.link.close(); setTimeout(() => { if (p.pc) p.pc.close(); }, 300); const m = NET.mate(p.id), host = NET.host === p.id, X = p.name; if (host) NET.host = null;
   if (why === 'away') say(`${X} is not online, or the code is wrong`, 'bad'); else if (why === 'quiet') say(`${X} does not answer. You both need the newest copy of the game, open and awake`, 'bad'); else if (why === 'fail') { if (p.init) say(OFFICE.ready(NET.box).length ? `Found ${X}, but could not get through. Try again, or try another network` : 'This network blocks every way to other players. Try another one, like a phone hotspot', 'bad'); } else if ((p.in || host && why === 'lost') && why !== 'again' && !p.bye) say(`${X} has disconnected`, 'bad');
-  if (p.in) NET.duelGone(p.id, p.bye, host); if (host) { G.mates = []; NET.sel = null; NET.ready = false; NET.adopt(); } else if (m) { NET.fall(m.id); NET.all({ t: 'gone', i: m.id, b: p.bye ? 1 : 0 }); NET.roster(); }
+  if (p.in) NET.duelGone(p.id, p.bye, host); if (host) { G.mates = []; NET.sel = null; NET.ready = false; NET.adopt(); } else if (m) { if (!p.bye && m.raid) NET.apart(g => g !== m.id); NET.fall(m.id); NET.all({ t: 'gone', i: m.id, b: p.bye ? 1 : 0 }); NET.roster(); }
 };
 NET.bye = p => { p.bye = true; if (p.in) say(`${p.name} left the team`); else if (p.init) say(`${p.name} has gone offline`, 'bad'); NET.drop(p, 'bye'); };
 NET.fall = id => { const m = NET.mate(id); if (m) { m.off = true; m.raid = false; G.mates = G.mates.filter(q => q !== m); } };
 NET.leave = () => { for (const p of [...NET.peers.values()]) { NET.to(p, { t: 'bye' }); p.bye = true; letter(p.id, { y: 'left', c: p.cid }); NET.drop(p, 'bye'); } NET.host = null; G.mates = []; NET.ready = false; NET.sel = null; };
 /* the host is gone in the middle of a raid: this game takes over the hostiles and carries on alone */
-NET.adopt = () => { const r = NET.raid; if (!r || r.hosting || r.alone) return; r.alone = true; if (G.mode !== 'raid' || duelOn()) return; notify('Connection to the host lost: you are on your own', 'bad'); for (const n of G.npcs) if (n.net && !n.dead) { n.net = false; n.act = null; n.tg = null; n.squad = null; n.home = n.pos.slice(); n.set('roam'); n.wait = rnd(1, 4); n.leaveT = G.raid.t + rnd(300, 600); } };
+NET.adopt = () => { const r = NET.raid; if (!r || r.hosting || r.alone) return; NET.apart(g => g === NET.code); for (const i of NET.pend.values()) { i.wait = null; NET.backInKit(i); } NET.pend.clear(); r.alone = true; if (G.mode !== 'raid' || duelOn()) return; notify('Connection to the host lost: you are on your own', 'bad'); for (const n of G.npcs) if (n.net && !n.dead) { n.net = false; n.act = null; n.tg = null; n.squad = null; n.home = n.pos.slice(); n.set('roam'); n.wait = rnd(1, 4); n.leaveT = G.raid.t + rnd(300, 600); } };
 
 /* ---- messages: ev arrives always and in order, st only the newest matters ---- */
 NET.to = (p, m, fast) => { const c = p && p.link && (fast ? p.link.st : p.link.ev); if (!c || c.readyState !== 'open' || fast && c.bufferedAmount > 60000) return; try { c.send(JSON.stringify(m)); } catch (e) { } };
@@ -7631,7 +7631,7 @@ class Pace {
 /* the two states around that moment and how far it is from one to the other. After the newest state things go on a little with the speed they had: that is the fourth number, in seconds */
 const around = (S, T) => { while (S.length > 2 && S[1].c <= T) S.shift(); const A = S[0], B = S[1]; if (!B || T <= A.c) return [A, A, 0, clamp(T - A.c, 0, .25)]; const u = (T - A.c) / (B.c - A.c); return u <= 1 ? [A, B, u, 0] : [B, B, 0, Math.min(.25, T - B.c)]; };
 const keepState = (S, o) => { if (S.length && o.c <= S[S.length - 1].c) return; if (S.length && o.c - S[S.length - 1].c > 1.5) S.length = 0; S.push(o); if (S.length > 12) S.shift(); };
-const RELAY = new Set(['p', 'eq', 'ps', 'gl', 'nd', 'bx', 'lo', 'lg', 'lc', 'dr', 'pw', 'obj', 'sr', 'left', 'out', 'won']);
+const RELAY = new Set(['p', 'eq', 'ps', 'gl', 'nd', 'bx', 'mv', 'dr', 'pw', 'obj', 'sr', 'left', 'out', 'won']);
 NET.got = (p, m) => {
   if (!m || typeof m.t !== 'string') return; if (m.t === 'bye') return NET.bye(p);
   if (!p.in) { // not on the team yet
@@ -7639,29 +7639,26 @@ NET.got = (p, m) => {
     if (p.id !== NET.host) return; if (m.t === 'wait') { p.name = clean(m.name); return say(`Waiting for ${p.name} to let you in`); } if (m.t === 'no') { say(clean2(m.w), 'bad'); p.bye = true; return NET.drop(p, 'bye'); } if (m.t === 'to' && isCode(m.i)) { p.bye = true; NET.drop(p, 'bye'); return NET.join(m.i); }
     if (m.t === 'in') { p.in = true; p.name = clean(m.name); NET.friend(p.id, p.name); NET.add(p.id, p.name); NET.ready = false; say(`You joined ${p.name}'s team`, 'good'); A.play('ui_ok'); } return;
   }
-  const hub = !NET.joined(), from = hub ? p.id : m.i && m.i !== NET.code ? m.i : p.id; if (hub) { if (RELAY.has(m.t)) { m.i = p.id; NET.all(m, m.t === 'p', p.id); } else if (!['rdy', 'rd', 'need', 'h', 'nz', 'rev', 'ph'].includes(m.t)) return; } const f = NET.IN[m.t]; if (f) f(m, NET.mate(from), p);
+  const hub = !NET.joined(), from = hub ? p.id : m.i && m.i !== NET.code ? m.i : p.id; if (hub) { if (RELAY.has(m.t)) { m.i = p.id; NET.all(m, m.t === 'p', p.id); } else if (!['rdy', 'rd', 'need', 'h', 'nz', 'rev', 'ph', 'tk', 'pt'].includes(m.t)) return; } const f = NET.IN[m.t]; if (f) f(m, NET.mate(from), p);
 };
 const clean2 = s => String(s || '').slice(0, 60), inRaid = () => G.mode === 'raid' && G.raid && NET.raid, byNid = i => G.npcs.find(n => n.nid === i);
 NET.IN = {
-  who(m) { const ids = m.L.filter(x => isCode(x.i) && x.i !== NET.code); for (const x of ids) NET.add(x.i, clean(x.n)); G.mates = G.mates.filter(q => ids.some(x => x.i === q.id)); }, gone(m) { const q = NET.mate(m.i); if (q) { say(`${q.name} has ${m.b ? 'left the team' : 'disconnected'}`); NET.duelGone(m.i, !!m.b); NET.fall(m.i); } },
+  who(m) { const ids = m.L.filter(x => isCode(x.i) && x.i !== NET.code); for (const x of ids) NET.add(x.i, clean(x.n)); G.mates = G.mates.filter(q => ids.some(x => x.i === q.id)); }, gone(m) { const q = NET.mate(m.i); if (q) { say(`${q.name} has ${m.b ? 'left the team' : 'disconnected'}`); NET.duelGone(m.i, !!m.b); if (!m.b && q.raid) NET.apart(g => g !== m.i); NET.fall(m.i); } },
   sel(m) { if (m.s && MAPS[m.s.map] && MISSIONS.some(x => x.id === m.s.mis && x.map === m.s.map)) NET.sel = { map: m.s.map, mis: m.s.mis, dif: clamp(m.s.dif | 0, 0, DIFF.length - 1) }; if (NET.joined()) NET.modeIs(!!m.d); }, rd(m, q) { if (q) q.ready = !!m.v && !!m.d === NET.pvp; /* ready for the mode that is picked now */ },
   p(m, q) { if (q) q.state(m); }, eq(m, q) { if (q) q.equip(m); },
-  dep(m) { if (G.mode !== 'hub' || G.arm || seq || !NET.ready) return; NET.IN.sel(m); if (NET.sel) S.sel = { ...NET.sel }; S.hot = m.hot; NET.raid = { hosting: false, ids: m.ids.filter(isCode), go: false }; for (const q of G.mates) q.raid = NET.raid.ids.includes(q.id); NET.ready = false; notify(m.d ? 'The match is starting' : 'Your team is deploying', 'good'); deploy({ seed: m.seed >>> 0, lite: !!m.lite, slot: Math.max(1, m.ids.indexOf(NET.code)), duel: !!m.d }); },
+  dep(m) { if (G.mode !== 'hub' || G.arm || seq || !NET.ready) return; NET.IN.sel(m); if (NET.sel) S.sel = { ...NET.sel }; S.hot = m.hot; NET.settleUp(); NET.raid = { hosting: false, ids: m.ids.filter(isCode), go: false }; for (const q of G.mates) q.raid = NET.raid.ids.includes(q.id); NET.ready = false; notify(m.d ? 'The match is starting' : 'Your team is deploying', 'good'); deploy({ seed: m.seed >>> 0, lite: !!m.lite, slot: Math.max(1, m.ids.indexOf(NET.code)), duel: !!m.d }); },
   rdy(m, q) { if (q) q.loaded = true; }, go() { if (NET.raid) NET.raid.go = true; },
   need(m, q, p) { if (!inRaid() || !NET.hosting()) return; const L = G.npcs.filter(n => !n.dead); for (const n of L) NET.nid(n); for (let i = 0; i < L.length; i += 6) NET.to(p, { t: 'sp', L: L.slice(i, i + 6).map(NET.rec) }); NET.to(p, { t: 'sync', done: G.raid.done, n: G.raid.n, left: G.raid.left }); },
   sync(m) { if (!inRaid()) return; NET.raid.have = true; G.raid.left = +m.left || G.raid.left; G.raid.n = m.n | 0; if (m.done && !G.raid.done) objective(true); },
-  sp(m) { if (inRaid() && !NET.hosting()) for (const r of m.L) if (KIND[r.k] && LOOKS[r.l] && okN(r.p, 3) && !byNid(r.i)) { const n = new Npc(r.k, r.p, { yaw: r.y, look: r.l, net: r }); n.nid = r.i; n.net = true; n.gun.lid = 'g' + r.i; if (r.b) G.raid.boss = n; G.npcs.push(n); } },
+  sp(m) { if (inRaid() && !NET.hosting()) for (const r of m.L) if (KIND[r.k] && LOOKS[r.l] && okN(r.p, 3) && !byNid(r.i)) { const n = new Npc(r.k, r.p, { yaw: r.y, look: r.l, net: r }); n.nid = r.i; n.net = true; if (r.b) G.raid.boss = n; G.npcs.push(n); } },
   s(m, q, p) { if (!inRaid() || !Array.isArray(m.n) || !okN([m.ts], 1)) return; const pace = p.pace = p.pace || new Pace(); pace.heard(m.ts); for (const a of m.n) { const n = okN(a, 20) && byNid(a[0]); if (n && n.net && !n.dead) { n.pace = pace; keepState(n.way = n.way || [], { c: m.ts, a }); } } },
   ng(m) { const n = byNid(m.n); if (n && n.net) G.npcs = G.npcs.filter(q => q !== n); }, ns(m) { const n = byNid(m.n); if (n && n.net && !n.dead && okN(m.p, 3) && okN(m.f, 3)) n.netShot(m.p, m.f); },
   nd(m, q) { if (!inRaid() || !okN(m.p, 3) || !okN(m.v, 3)) return; const it = new Item('frag'); it.pose = Pose.mk(m.p); it.remote = true; throwNade(it, m.v, m.n ? byNid(m.n) || {} : q); it.fuse = clamp(+m.u || 3.6, .5, 6); },
   h(m, q) { const n = byNid(m.n); if (q && n && !n.dead && okN(m.p, 3) && okN(m.v, 3)) n.hurt(clamp(+m.d || 0, 0, 400), ['head', 'torso', 'legs', 'arm'].includes(m.z) ? m.z : 'torso', m.p, m.v, { owner: q, pen: clamp(+m.e || 0, 0, 1.4), blast: !!m.b, quiet: !!m.q, sid: -1 }); },
-  die(m) { const n = byNid(m.n); if (!inRaid() || !n || n.dead || !okN(m.p, 3) || !okN(m.v, 3)) return; const by = m.by === NET.code ? P : m.by ? NET.mate(m.by) || {} : null; if (n.J === undefined) n.pose0(); n.die(m.p, m.v, +m.f || 10, by); NET.fillSocks(n.corpse, m.c); },
+  die(m) { const n = byNid(m.n); if (!inRaid() || !n || n.dead || !okN(m.p, 3) || !okN(m.v, 3)) return; const by = m.by === NET.code ? P : m.by ? NET.mate(m.by) || {} : null; if (n.J === undefined) n.pose0(); n.die(m.p, m.v, +m.f || 10, by); nameAll(n.gun, 'g' + n.nid); NET.fillSocks(n.corpse, m.c); },
   hurt(m) { if (G.mode === 'raid' && okN(m.p, 3) && okN(m.v, 3)) { P.hurt(clamp(+m.d || 0, 0, 300), m.z, m.p, m.v, { pen: clamp(+m.e || 0, 0, 1.4) }); bloodFx(m.p, m.v); } },
   ps(m, q) { if (!q || q.mode !== G.mode || !okN(m.p, 3) || !okN(m.f, 3) || !CAL[m.c]) return; const kd = isRd(m.c, m.k) ? m.k : plainRd(m.c); shotFx(m.p, m.f, { snd: String(m.s), sndRate: +m.r || 1, cal: m.c }, { sup: !!m.u, fl: clamp(+m.l || 0, 0, 2) }, kd); shootRay(m.p, m.f, m.c, 0, q, { vel: 1, load: kd, quiet: !!m.u }); G.bullets[G.bullets.length - 1].vis = true; if (!m.u && NET.hosting() && G.mode === 'raid') gunshot(m.p, m.f, loudness(m.c) * clamp(+m.o || 1, .1, 2), q); },
   gl(m, q) { if (q && inRaid() && okN(m.p, 3) && okN(m.v, 3)) { G.bullets.push({ p: m.p.slice(), v: m.v, dmg: 0, pen: 0, owner: q, t: 0, v0: V.len(m.v) || 1, boom: true, vis: true, q: m.p.slice() }); A.play('g_12', m.p, { vol: 1, rate: .55, ref: 6 }); } }, nz(m) { if (inRaid() && okN(m.p, 3)) makeNoise(m.p, clamp(+m.r || 0, 0, 200), null); },
-  bx(m) { const c = NET.boxOf(m.b); if (!inRaid() || !c) return; if (m.o !== undefined && c.kind === 'cont' && c.t !== m.o) { c.t = m.o ? 1 : 0; c.was = true; A.play('lid', c.at(), { vol: .6 }); } for (const k in m.s || {}) { const s = c.socks[k] || (m.s[k] && NET.mkSock(c, k)); if (!s) continue; if (s.item) s.item.detach(); if (m.s[k]) { const it = Item.load(m.s[k]); if (it) { s.item = it; it.sock = s; it.place(); } } if (c.nsig) c.nsig[k] = NET.sigK(s); /* only what the message was about: something taken here a moment ago still has to be told */ } if (c.kind === 'corpse' && m.r) c.robbed = true; if (!c.nsig) c.nsig = NET.sigOf(c); else if (m.o !== undefined) c.nsig['#'] = c.t || 0; },
-  lo(m) { if (!inRaid() || !okN(m.p, 7) || NET.lids.has(m.l) || G.loose.size > 160) return; const it = Item.load(m.it); if (!it) return; it.pose = unpk(m.p); it.lid = m.l; NET.lids.set(m.l, it); it.drop(okN(m.v, 3) ? m.v : [0, 0, 0]); if (m.sl) { it.sleep = true; it.sync(); } it.csig = NET.packSig(it); }, lg(m) { const it = NET.lids.get(m.l); if (it) { NET.lids.delete(m.l); if (G.loose.has(it)) { if (G.raid && G.raid.item === it) G.raid.spots = []; it.remove(); } } },
-  lc(m) { const it = NET.lids.get(m.l), n = it && it.d.k === 'pack' && Item.load(m.it); if (!n || !G.loose.has(it)) return; for (const s of Object.values(it.socks)) if (s.item) s.item.detach(); for (const [k, s] of Object.entries(n.socks)) if (s.item) { const x = s.item, at = s.tub && s.off; x.detach(); if (at) tubPut(it, x, at); else if (it.socks[k]) it.socks[k].put(x); } it.csig = NET.packSig(it); },
   dr(m) { const d = inRaid() && G.W.doors[m.d]; if (!d) return; if (!m.k) d.lock = null; if (d.t !== m.a && !d.hd) { if (!!d.t !== !!m.a) A.play('door', d.mid, { vol: .7, ref: 2 }); d.t = clamp(+m.a || 0, -1.75, 1.75); } d.nsig = NET.doorSig(d); }, pw() { const l = inRaid() && G.W.lever1; if (l && !l.done) { NET.raid.pw = true; l.fin(); } },
   obj() { if (inRaid() && !G.raid.done) objective(true); }, sr() { if (inRaid()) onSearch(true); }, tk(m) { if (inRaid() && G.raid.m.type === 'kill') teamKill(null, m.n); },
   rev(m, q) { if (m.w !== NET.code) { if (!NET.joined()) { const p = NET.peers.get(m.w); if (p) NET.to(p, { ...m, i: q && q.id }); } return; } if (P.down) P.revive(q ? q.name : 'A teammate'); },
@@ -7673,7 +7670,7 @@ NET.sayReady = v => { NET.ready = v; NET.to(NET.peers.get(NET.host), { t: 'rd', 
 NET.pressDeploy = () => {
   if (NET.pvp && !(NET.joined() && NET.ready) && !kitOk()) return; if (NET.joined()) { NET.sayReady(!NET.ready); notify(NET.ready ? `Ready: waiting for ${NET.peers.get(NET.host).name} to ${NET.pvp ? 'start' : 'deploy'}` : 'No longer ready', NET.ready ? 'good' : 'hint'); return; }
   const L = NET.live().map(p => NET.mate(p.id)).filter(Boolean), go = L.filter(m => m.ready && m.mode === 'hub'), late = L.filter(m => !go.includes(m)); if (NET.pvp && !go.length) { notify(`Not ready: ${late.map(m => m.name).join(', ')}. A match needs at least two players`, 'bad'); A.play('ui_no', null, { vol: .5 }); return; } if (late.length && now() - (NET.askT || -99) > 8) { NET.askT = now(); notify(`Not ready: ${late.map(m => m.name).join(', ')}. Press again to ${NET.pvp ? 'start' : 'go'} ${go.length ? 'without them' : 'alone'}`); return; } NET.askT = 0;
-  if (!go.length) { NET.raid = null; return deploy({ seed: Math.random() * 1e9 | 0, lite: IS_MOBILE, slot: 0 }); } const ids = [NET.code, ...go.map(m => m.id)], seed = Math.random() * 1e9 | 0, lite = IS_MOBILE || go.some(m => m.lite); NET.raid = { hosting: true, ids, go: false }; for (const m of G.mates) { m.raid = ids.includes(m.id); m.loaded = false; m.ready = false; } for (const m of go) NET.to(NET.peers.get(m.id), { t: 'dep', s: S.sel, hot: S.hot, seed, lite, ids, d: NET.pvp ? 1 : 0 }); deploy({ seed, lite, slot: 0, duel: NET.pvp });
+  NET.settleUp(); if (!go.length) { NET.raid = null; return deploy({ seed: Math.random() * 1e9 | 0, lite: IS_MOBILE, slot: 0 }); } const ids = [NET.code, ...go.map(m => m.id)], seed = Math.random() * 1e9 | 0, lite = IS_MOBILE || go.some(m => m.lite); NET.raid = { hosting: true, ids, go: false }; for (const m of G.mates) { m.raid = ids.includes(m.id); m.loaded = false; m.ready = false; } for (const m of go) NET.to(NET.peers.get(m.id), { t: 'dep', s: S.sel, hot: S.hot, seed, lite, ids, d: NET.pvp ? 1 : 0 }); deploy({ seed, lite, slot: 0, duel: NET.pvp });
 };
 /* how a teammate is reached: on a direct line or through a relay, and how long a message takes there and back */
 NET.link = id => { const p = NET.peers.get(id), L = p && p.in && p.link; return L ? `${L.direct ? 'Direct' : 'Relay'} ${Math.max(1, Math.round(L.rtt * 1000))} ms` : ''; };
@@ -7681,36 +7678,22 @@ NET.label = () => !NET.party() ? 'DEPLOY' : NET.joined() ? NET.ready ? 'READY' :
 /* the transport waits until everybody has loaded the map */
 NET.loaded = () => { const r = NET.raid; if (!r) return; r.t1 = now(); if (!r.hosting) NET.all({ t: 'rdy' }); };
 NET.go = () => { const r = NET.raid; if (!r || r.go || r.alone) return true; if (!r.hosting) return now() - r.t1 > 240; if (now() - r.t1 > 150 || NET.others().every(m => m.loaded || m.mode === 'hub' && now() - r.t1 > 12 /* still at home: not coming */)) { r.go = true; NET.all({ t: 'go' }); return true; } return false; };
-NET.begin = () => { NET.lids = new Map(); let i = 0; for (const it of G.loose) { it.lid = 'w' + i++; NET.lids.set(it.lid, it); } NET.nids = 0; NET.lno = 0; for (const b of G.W.boxes) b.nsig = NET.sigOf(b); for (const d of G.W.doors) d.nsig = NET.doorSig(d); NET.eqKey = ''; for (const m of G.mates) if (m.raid) G.things.push(new Patch(m)); };
 /* nobody left who depends on this machine? */
 NET.hold = (ok, why) => { const r = G.raid; r.wait = { ok, why }; P.busy = null; P.down = 0; P.dead = true; for (const h of ['r', 'l']) { const i = P.hands[h].item; if (i) P.stow(i) || (ok ? null : i.drop()); P.hands[h].grab = null; } notify(`${ok ? 'You are out' : 'You are dead'}. Watching your team, press B to leave them to it`, ok ? 'good' : 'bad'); NET.all({ t: 'left', ok }); };
-NET.watch = () => { const r = G.raid, L = NET.others().filter(m => m.mode !== 'hub'), m = L.find(m => m.mode === 'raid' && !m.dead) || L[0]; if (!L.length || P.hands.r.bE || P.hands.l.bE) { if (L.length) NET.all({ t: 'quit' }); const w = r.wait; r.over = true; NET.raid = null; for (const q of G.mates) q.raid = false; seq = endSeq(w.ok, w.why); return; } if (m && m.mode === 'raid' && V.dist(P.pos, m.pos) > 6) { const f = Q.rot(Q.y(m.yaw), [0, 0, 1.8]); P.pos = [m.pos[0] + f[0], m.pos[1] + .02, m.pos[2] + f[2]]; G.W.slide(P.pos, .25, 1.6); P.yS = P.pos[1]; P.vy = 0; } };
+NET.watch = () => { const r = G.raid, L = NET.others().filter(m => m.mode !== 'hub'), m = L.find(m => m.mode === 'raid' && !m.dead) || L[0]; if (!L.length || P.hands.r.bE || P.hands.l.bE) { if (L.length) NET.all({ t: 'quit' }); const w = r.wait; r.over = true; NET.settleUp(); NET.raid = null; for (const q of G.mates) q.raid = false; seq = endSeq(w.ok, w.why); return; } if (m && m.mode === 'raid' && V.dist(P.pos, m.pos) > 6) { const f = Q.rot(Q.y(m.yaw), [0, 0, 1.8]); P.pos = [m.pos[0] + f[0], m.pos[1] + .02, m.pos[2] + f[2]]; G.W.slide(P.pos, .25, 1.6); P.yS = P.pos[1]; P.vy = 0; } };
 NET.IN.quit = () => NET.adopt();
-NET.end = ok => { if (!NET.raid) return; if (!NET.raid.hosting && !NET.raid.alone) NET.all({ t: 'left', ok }); NET.raid = null; for (const m of G.mates) m.raid = false; };
+NET.end = ok => { if (!NET.raid) return; if (!NET.raid.hosting && !NET.raid.alone) NET.all({ t: 'left', ok }); NET.settleUp(); NET.raid = null; for (const m of G.mates) m.raid = false; };
 
 /* ---- what the host tells everyone about the hostiles ---- */
-NET.nid = n => { if (!n.nid) { n.nid = ++NET.nids; n.gun.lid = 'g' + n.nid; } return n.nid; };
+NET.nid = n => { if (!n.nid) n.nid = ++NET.nids; return n.nid; };
 const OUTSIDE = ['g0', 'g1', 'h0', 'h1', 'hm']; /* what hangs on the outside of a pack can be seen, the rest is nobody's business */
 const lightSave = it => { if (!it) return 0; const o = it.save(); if (it.d.k === 'pack' && o.s) for (const k in o.s) if (!OUTSIDE.includes(k)) delete o.s[k]; return o; };
 NET.rec = n => ({ i: n.nid, k: n.kind, l: n.L.id, p: n.pos.map(r2), y: r2(n.yaw), nm: n.name, g: n.gun.save(), w: Object.fromEntries(Object.entries(n.gear).filter(e => e[1]).map(([k, i]) => [k, lightSave(i)])), sc: r2(n.sc), lp: n.lamp ? 1 : 0, hp: n.hp0, b: G.raid.boss === n ? 1 : 0 });
 const ACTS = ['reload', 'heal', 'nade'];
 NET.snap = () => { const L = [], ts = r3(now()), M1 = NET.others(), k = NET.snN = (NET.snN || 0) + 1; for (const n of G.npcs) if (n.nid && !n.dead && (n.state === 'fight' || (k + n.tk0) % 3 === 0 || M1.some(m => V.dist(m.pos, n.pos) < 130)) && !(n.asleep && (k + n.tk0) % 24)) L.push([n.nid, r2(n.pos[0]), r2(n.pos[1]), r2(n.pos[2]), r2(n.yaw), r2(n.look), r2(n.pitch), r2(n.spd), r2(n.vel[0]), r2(n.vel[2]), r2(n.aimW), r2(n.runW), r2(n.cr), r2(n.kn), r2(n.lean), r2(n.hang), n.act ? ACTS.indexOf(n.act.k) + 1 : 0, n.act ? r2(n.act.t / n.act.T) : 0, n.state === 'fight' && n.vis && n.tg ? 1 + NET.raid.ids.indexOf(n.tg === P ? NET.code : n.tg.id || '') : 0, n.shots ? 1 : 0, ...(n.k.tank ? [r2(n.hp / n.hp0)] : [])]); for (let i = 0; i < L.length; i += 9) NET.all({ t: 's', ts, n: L.slice(i, i + 9) }, true); };
-NET.died = (n, p, d, f, by) => { if (!NET.hosting() || !n.nid) return; const c = {}; for (const k in n.corpse.socks) { const s = n.corpse.socks[k]; if (s.item) c[k] = s.item.save(); } NET.all({ t: 'die', n: n.nid, p: p.map(r2), v: d.map(r2), f: r2(f), by: by === P ? NET.code : by && by.mate ? by.id : 0, c }); n.corpse.nsig = NET.sigOf(n.corpse); };
 NET.shot = (n, p, f) => { if (NET.hosting() && n.nid) NET.all({ t: 'ns', n: n.nid, p: p.map(r2), f: f.map(r3) }, true); };
 NET.fired = (it, st, p, f, k) => { if (NET.party()) NET.all({ t: 'ps', p: p.map(r2), f: f.map(r3), s: it.d.snd, u: st.sup ? 1 : 0, l: r2(st.fl), r: it.d.sndRate || 1, c: it.d.cal, k, o: r2(st.snd * (LOADS[k].snd || 1)) }); };
 NET.hit = (n, d, z, p, v, b) => NET.all({ t: 'h', n: n.nid, d: r2(d), z, p: p.map(r2), v: v.map(r3), e: b.pen, b: b.blast ? 1 : 0, q: b.quiet ? 1 : 0 });
-
-/* ---- things in the world: every machine reports what its own player changed ---- */
-NET.boxOf = b => typeof b === 'number' ? G.W.boxes[b] : (byNid(+String(b).slice(1)) || {}).corpse; NET.boxId = c => c.kind === 'corpse' ? 'c' + c.n.nid : G.W.boxes.indexOf(c);
-NET.sigK = s => s && s.item ? s.item.uid + ':' + NET.packSig(s.item) : 0; NET.sigOf = c => { const o = {}; for (const k in c.socks) o[k] = NET.sigK(c.socks[k]); o['#'] = c.kind === 'cont' && c.t || 0; /* a body has no lid */ return o; }; NET.packSig = i => i.d.k === 'pack' ? packItems(i).map(x => x.uid).join() : ''; NET.doorSig = d => r2(d.t) + (d.lock ? 'L' : '');
-NET.mkSock = (c, k) => { if (c.kind !== 'corpse' || !/^s\d$/.test(k)) return null; const q = +k.slice(1), s = c.socks[k] = new Socket(c, k, Pose.mk([(q % 3 - 1) * .2, .34 + (q / 3 | 0) * .17, 0]), 'grid', () => false, { r: .1, max: .15, hide: !c.opened, pk: true }); return s; };
-NET.fillSocks = (c, o) => { if (!c || !o) return; for (const k in c.socks) { const s = c.socks[k]; if (s.item) s.item.detach(); if (!o[k] && s.pk) delete c.socks[k]; } for (const k in o) { const s = c.socks[k] || NET.mkSock(c, k), it = s && Item.load(o[k]); if (it) { if (it.d.long) s.max = .3; s.item = it; it.sock = s; } } c.nsig = NET.sigOf(c); };
-NET.scan = () => {
-  const W = G.W, near = c => V.dist(c.pose.p, P.pos) < 5 || NET.hosting(); for (const c of [...W.boxes, ...G.corpses]) { if (c.kind === 'corpse' ? !c.n.nid || !c.nsig : !near(c)) continue; const a = NET.sigOf(c), b = c.nsig || {}, s = {}; let d = false; for (const k in a) if (k !== '#' && a[k] !== b[k]) { s[k] = c.socks[k].item ? c.socks[k].item.save() : 0; d = true; } if (!d && a['#'] === b['#']) continue; c.nsig = a; NET.all({ t: 'bx', b: NET.boxId(c), s, r: c.robbed ? 1 : 0, ...(c.kind === 'cont' ? { o: c.t ? 1 : 0 } : {}) }); }
-  W.doors.forEach((d, i) => { const g = NET.doorSig(d); if (g !== d.nsig) { d.nsig = g; NET.all({ t: 'dr', d: i, a: r2(d.t), k: d.lock ? 1 : 0 }); } });
-  for (const it of G.loose) { if (it.live || it.remote) continue; if (!it.lid) { it.lid = NET.code + '.' + ++NET.lno; NET.lids.set(it.lid, it); it.csig = NET.packSig(it); NET.all({ t: 'lo', l: it.lid, it: it.save(), p: pk(it.pose), v: it.v.map(r2), sl: it.sleep ? 1 : 0 }); } else { if (!NET.lids.has(it.lid)) NET.lids.set(it.lid, it); if (it.d.k === 'pack') { const c = NET.packSig(it); if (it.csig === undefined) it.csig = c; else if (c !== it.csig) { it.csig = c; NET.all({ t: 'lc', l: it.lid, it: it.save() }); } } } }
-  for (const [l, it] of NET.lids) if (!G.loose.has(it)) { NET.lids.delete(l); it.lid = null; NET.all({ t: 'lg', l }); }
-};
 
 /* everybody comes home to the same spot, and a friend who joins stands there too. Whoever came later takes a step aside, so nobody stands inside anybody */
 NET.settle = () => {
@@ -7725,7 +7708,7 @@ NET.tick = dt => {
   if (!NET.joined() && G.mode === 'hub' && t - (NET.sT || 0) > .5) { NET.sT = t; NET.all({ t: 'sel', s: S.sel, d: NET.pvp ? 1 : 0 }); } if (NET.pvp && NET.ready && G.mode === 'hub' && !G.arm && t - (NET.kT || 0) > .6) { NET.kT = t; if (kitOver()) { NET.sayReady(false); kitOk(); } } if (NET.joined() && G.mode === 'hub' && NET.sel && !G.arm) S.sel = { ...NET.sel };
   if (t - (NET.pT || 0) > .062 * far) { NET.pT = t; const a = [], h = P.hands; for (const s of ['r', 'l']) { const q = h[s], v = q.on ? handVis(q) : null; a.push(v ? [...pk(v[0]), Math.max(0, HMODE.indexOf(v[1]))] : 0); } const wait = G.raid && G.raid.wait; NET.all({ t: 'p', i: NET.code, ts: r3(t), m: G.mode, p: P.pos.map(r2), y: r2(P.byaw || 0), h: pk(P.head), v: [r2(P.vel[0]), r2(P.vel[2])], c: r2(P.crouch), a, w: [h.r.item, h.l.item].map(i => i ? pk(i.pose) : 0), f: (P.lit ? 1 : 0) | (P.dead ? 2 : 0) | (P.down ? 4 : 0) | (IS_MOBILE ? 8 : 0) | (wait ? 16 : 0), hp: Math.round(P.hp) }, true); }
   if (t - (NET.eT || 0) > .3) { NET.eT = t; const w = {}; for (const k of ['armor', 'helmet', 'rig', 'pack', 'ears']) w[k] = P.socks[k].item ? P.socks[k].item.id : 0; const bp = P.socks.pack.item, its = [P.hands.r.item, P.hands.l.item], key = JSON.stringify([w, bp ? OUTSIDE.map(n => bp.socks[n] && bp.socks[n].item ? bp.socks[n].item.uid : 0) : 0, its.map(i => i ? i.uid + ':' + Object.values(i.socks).map(s => s.item && !s.tub ? s.item.uid + (s.z ? '@' + Math.round(s.z / NOTCH) : '') : 0) : 0)]); /* a part moved along its rail counts as a change */ if (key !== NET.eqKey) { NET.eqKey = key; NET.all({ t: 'eq', i: NET.code, w, b: lightSave(bp), a: its.map(lightSave) }); } }
-  if (!raid || NET.raid.alone) return; if (t - (NET.wT || 0) > .2) { NET.wT = t; NET.scan(); }
+  if (!raid || NET.raid.alone) return; NET.look(); if (t - (NET.wT || 0) > .05) { NET.wT = t; const all = t - (NET.aT || 0) > 2; if (all) NET.aT = t; NET.scan(all); if (t - (NET.lT || 0) > .2) { NET.lT = t; NET.scanLids(); } } if (NET.kitT && t > NET.kitT) NET.keepKit();
   if (NET.hosting()) { const add = G.npcs.filter(n => !n.nid && !n.dead); if (add.length) { add.forEach(NET.nid); for (let i = 0; i < add.length; i += 6) NET.all({ t: 'sp', L: add.slice(i, i + 6).map(NET.rec) }); } if (NET.was) for (const n of NET.was) if (n.gone && n.nid) NET.all({ t: 'ng', n: n.nid }); NET.was = G.npcs.slice(); if (t - (NET.nT || 0) > .09 * far) { NET.nT = t; NET.snap(); } }
   else { if (!NET.raid.have && t - (NET.qT || 0) > 1) { NET.qT = t; NET.all({ t: 'need' }); } const p = NET.peers.get(NET.host); if (p && t - p.last > 4 && t - (NET.fT || 0) > 6) { NET.fT = t; hint(`Waiting for ${p.name}`); } }
 };
@@ -7780,6 +7763,120 @@ function paintFriends(g, s) {
   if (NET.party() && !NET.more) return paintModes(g, s); if (NET.party()) s.btn(g, 566, 656, 402, 38, 'Back to the game mode', () => { NET.more = false; }, { s: 20 });
   txt(g, 'Enter a friend\'s code', 767, 110, 24, T.ink, 700, F2, 'center'); const sh = NET.typed.padEnd(7, '_'); txt(g, dash(sh), 767, 180, 66, NET.typed.length === 7 ? T.acc : T.ink, 700, F2, 'center'); const key = (n, i) => { const x = 566 + i % 3 * 136, y = 204 + (i / 3 | 0) * 92; s.btn(g, x, y, 130, 86, n, () => { if (n === 'Clear') NET.typed = ''; else if (n === 'Delete') NET.typed = NET.typed.slice(0, -1); else if (NET.typed.length < 7) NET.typed += n; }, { s: n.length > 1 ? 24 : 42, b: 1 }); }; ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Clear', '0', 'Delete'].forEach(key); s.btn(g, 566, 582, 402, 64, 'Join', () => { NET.join(NET.typed); }, { on: NET.up && NET.typed.length === 7, dis: !NET.up || NET.typed.length !== 7, b: 1, s: 34 }); if (!NET.party()) txt(g, NET.up ? 'Whoever you join picks the game mode: PvE or Friend PvP' : 'Go online first', 767, 680, 19, '#a5bfb0', 500, F2, 'center');
 }
+</script>
+<script>
+/* ============================================================
+   SHARE  -  one world for a team, and one owner for every item.
+   Everything lying about, in a container, on a body or fixed to
+   something that does, has a name that is the same on every
+   machine. Whoever takes it has it in the hand at once and tells
+   the host. The host hears about all of them one after the other:
+   the first one keeps it, everybody else loses it again.
+     tk  I took these            own  these belong to him now
+     pt  this was put there      mv   this came to rest here
+   ============================================================ */
+Object.assign(NET, { gid: new Map(), pend: new Map(), taken: new Map(), early: [], lno: 0 });
+const isBody = o => o.kind === 'corpse', inWorld = o => !!o && (isBody(o) ? !!o.n.nid && G.corpses.includes(o) : o.kind === 'cont' && G.W.boxes[o.nb] === o);
+/* has my player moved it since it was last known to be somewhere? What is fixed to it goes along without having moved itself */
+const moved = i => i.sock !== i.ns || !i.sock && (!G.loose.has(i) || i.live || i.dn !== i.nd);
+const known = (i, g, by) => { i.g = g; i.gby = by; i.ns = i.sock; i.nd = i.dn; i.told = false; NET.gid.set(g, i); };
+/* names that come out the same on every machine, by the way to the item */
+const nameAll = (i, g) => { known(i, g, 0); for (const k in i.socks) if (i.socks[k].item) nameAll(i.socks[k].item, g + '/' + k); };
+const savedAs = i => { Item.gid = true; try { return i.save(); } finally { Item.gid = false; } };
+/* messages that come before the map is there wait for it */
+const tooSoon = (k, a) => { if (inRaid() && NET.on) return false; if (NET.raid && !NET.on) NET.early.push([k, a]); return true; };
+
+NET.begin = () => {
+  NET.gid = new Map(); NET.pend = new Map(); NET.taken = new Map(); NET.lno = 0; NET.nids = 0; NET.on = true; let n = 0; const all = i => i.all(x => known(x, 'w' + n++, 0));
+  for (const it of G.loose) all(it); G.W.boxes.forEach((b, i) => { b.nb = i; b.nsig = NET.lidSig(b); for (const k in b.socks) if (b.socks[k].item) all(b.socks[k].item); }); for (const d of G.W.doors) d.nsig = NET.doorSig(d);
+  NET.eqKey = ''; for (const m of G.mates) if (m.raid) G.things.push(new Patch(m)); NET.myKit(); const E = NET.early; NET.early = []; for (const [k, a] of E) try { NET.IN[k](...a); } catch (e) { console.warn('early', k, e.message); }
+};
+NET.lidSig = c => (isBody(c) ? 0 : c.t || 0) + (c.robbed ? 2 : 0); NET.doorSig = d => r2(d.t) + (d.lock ? 'L' : '');
+NET.boxOf = b => typeof b === 'number' ? G.W.boxes[b] : (byNid(+String(b).slice(1)) || {}).corpse; NET.boxId = c => isBody(c) ? 'c' + c.n.nid : c.nb;
+NET.mkSock = (c, k) => { if (!isBody(c) || !/^s\d$/.test(k)) return null; const q = +k.slice(1), s = c.socks[k] = new Socket(c, k, Pose.mk([(q % 3 - 1) * .2, .34 + (q / 3 | 0) * .17, 0]), 'grid', () => false, { r: .1, max: .15, hide: !c.opened, pk: true }); return s; };
+/* the things on a body, as whoever knows them best has written them down */
+NET.fillSocks = (c, o) => { if (!c || !o) return; for (const k in c.socks) { const s = c.socks[k]; if (s.item) s.item.detach(); if (!o[k] && s.pk) delete c.socks[k]; } for (const k in o) { const s = c.socks[k] || NET.mkSock(c, k), it = s && Item.load(o[k]); if (!it) continue; if (it.d.long) s.max = .3; s.item = it; it.sock = s; it.all(x => { if (x.g) known(x, x.g, 0); }); } };
+/* the host's word on what a fallen enemy carries */
+NET.died = (n, p, d, f, by) => { if (!NET.hosting() || !n.nid) return; const c = {}; nameAll(n.gun, 'g' + n.nid); for (const k in n.corpse.socks) { const i = n.corpse.socks[k].item; if (!i) continue; i.all(x => known(x, 'c' + n.nid + '.' + ++NET.lno, 0)); c[k] = savedAs(i); } NET.all({ t: 'die', n: n.nid, p: p.map(r2), v: d.map(r2), f: r2(f), by: by === P ? NET.code : by && by.mate ? by.id : 0, c }); };
+
+/* ---- every frame: what did my player take, what did he put down? ---- */
+NET.look = () => {
+  if (!NET.on || NET.raid.alone) return; let L = null; for (const i of NET.gid.values()) if (moved(i)) (L = L || []).push(i); if (!L) return; const g = [], host = NET.hosting();
+  for (const r of L) if (r.g) r.all(x => { if (!x.g) return; g.push(x.g); NET.gid.delete(x.g); if (host) { NET.taken.set(x.g, NET.code); NET.backInKit(x); } else { x.wait = x.g; NET.pend.set(x.g, x); } x.g = null; }); if (g.length) NET.all(host ? { t: 'own', w: NET.code, g } : { t: 'tk', g });
+};
+const waits = i => { let w = false; i.all(x => { if (x.wait) w = true; }); return w; };
+NET.tellPut = (i, a) => {
+  if (!i.g) { if (waits(i)) return; i.all(x => { known(x, NET.code + '.' + ++NET.lno, NET.code); NET.offKit(x); }); NET.all({ t: 'pt', o: savedAs(i), a }); return; }
+  for (const k in i.socks) { const s = i.socks[k], x = s.item; if (x) NET.tellPut(x, x.g ? 0 : s.tub ? { g: i.g, at: packPose(s.off) } : { g: i.g, k, z: Math.round((s.z || 0) * 1000) }); }
+};
+NET.lies = i => ({ p: pk(i.pose), v: i.v.map(r2), sl: i.sleep ? 1 : 0 });
+NET.scan = all => {
+  if (!NET.on) return; NET.look(); for (const i of G.loose) if (!i.live && !i.remote) { NET.tellPut(i, i.g ? 0 : NET.lies(i)); if (i.g && i.sleep && !i.told && (i.gby ? i.gby === NET.code : NET.hosting())) { i.told = true; if (/^g/.test(i.g) || i.gby) NET.all({ t: 'mv', g: i.g, p: pk(i.pose) }); } }
+  for (const c of [...G.W.boxes, ...G.corpses]) { if (isBody(c) ? !c.n.nid : !all && V.dist(c.pose.p, P.pos) > 5) continue; for (const k in c.socks) { const x = c.socks[k].item; if (x) NET.tellPut(x, x.g ? 0 : { b: NET.boxId(c), k }); } }
+};
+/* lids and doors: whoever is near them, or the host for the enemies */
+NET.scanLids = () => {
+  const L = [...G.W.boxes, ...G.corpses]; for (const c of L) { if (isBody(c) ? !c.n.nid : !NET.hosting() && V.dist(c.pose.p, P.pos) > 5) continue; const s = NET.lidSig(c); if (c.nsig === undefined) { c.nsig = s; continue; } if (s !== c.nsig) { c.nsig = s; NET.all({ t: 'bx', b: NET.boxId(c), r: c.robbed ? 1 : 0, ...(isBody(c) ? {} : { o: c.t ? 1 : 0 }) }); } }
+  G.W.doors.forEach((d, i) => { const g = NET.doorSig(d); if (g !== d.nsig) { d.nsig = g; NET.all({ t: 'dr', d: i, a: r2(d.t), k: d.lock ? 1 : 0 }); } });
+};
+
+/* ---- taking away ---- */
+/* these belong to somebody else: they go, from wherever they are by now. Things of other people that hang on them stay behind */
+NET.gone = gs => {
+  const L = new Set(); for (const g of gs) { const i = NET.gid.get(g) || NET.pend.get(g); if (i) L.add(i); } let lost = false; const left = [], host = NET.hosting();
+  for (const r of L) {
+    if (r.sock && r.sock.owner instanceof Item && L.has(r.sock.owner)) continue; const mine = [P.hands.r.item, P.hands.l.item].includes(r) || r.sock && r.sock.owner === P.body, at = r.pose, off = i => { for (const s of Object.values(i.socks)) { const x = s.item; if (!x) continue; if (L.has(x)) { off(x); continue; } if (x.g && !host) { x.all(NET.forget); x.remove(); continue; } /* the host puts it down for everybody */ const p = x.pose; x.drop([0, .6, 0]); x.pose = p; x.sync(); if (x.g) left.push(x); } }; off(r); if (r.wait) lost = true;
+    if (G.raid && G.raid.item === r) G.raid.spots = []; r.all(NET.forget); if (r.live) continue; for (const h of [P.hands.r, P.hands.l]) { const q = h.grab; if (q && (q.gun === r || q.it === r || q.m === r)) { h.grab = null; if (q.gun) { q.gun.off = null; q.gun.grabBolt = false; } if (q.s) q.s.tugF = -9; } if (h.tub && h.tub.it === r) h.tub = null; } r.off = null; r.remove(); r.pose = at; if (mine) P.layout();
+  }
+  for (const i of L) NET.forget(i); if (lost && now() - (NET.lostT || -9) > 1.2) { NET.lostT = now(); notify('Too late, somebody else got it', 'hint'); A.play('ui_no', null, { vol: .35 }); } return left;
+};
+NET.forget = x => { if (x.g && NET.gid.get(x.g) === x) NET.gid.delete(x.g); if (x.wait) NET.pend.delete(x.wait); x.g = x.wait = null; };
+/* host: hand over what is still there, and tell everybody */
+const okG = L => Array.isArray(L) ? L.filter(g => typeof g === 'string' && g.length < 40).slice(0, 400) : [];
+NET.IN.tk = (m, q, p) => {
+  if (!q || NET.joined()) return; if (NET.raid && !NET.on) return void NET.early.push(['tk', [m, q, p]]); const live = inRaid() && NET.on, L = okG(m.g); if (live) NET.look(); const g = L.filter(x => !NET.taken.has(x)), no = L.filter(x => NET.taken.has(x)); for (const x of g) NET.taken.set(x, q.id); const left = live ? NET.gone(g) : []; if (g.length) NET.all({ t: 'own', w: q.id, g }, false, q.id); NET.to(p, { t: 'own', w: q.id, g, no });
+  for (const i of left) NET.fixed(i, q.id);
+};
+/* host: an item that lies somewhere else than its owner thinks */
+NET.fixed = (i, id) => { i.all(x => known(x, x.g || NET.code + '.' + ++NET.lno, x.gby || NET.code)); NET.all({ t: 'pt', i: id, x: 1, o: savedAs(i), a: NET.lies(i) }); };
+NET.IN.own = (m, q, p) => {
+  if (!NET.joined() || tooSoon('own', [m, q, p])) return; const g = okG(m.g); if (m.w !== NET.code) { NET.gone(g); return; }
+  for (const k of g) { const i = NET.pend.get(k); if (i) { i.wait = null; NET.pend.delete(k); NET.backInKit(i); } } if (m.no && m.no.length) NET.gone(okG(m.no));
+};
+
+/* ---- putting down ---- */
+/* true when it found its place. The host does not let two things into one place */
+const putAt = (i, a) => {
+  const host = NET.hosting(), room = s => { const y = s.item; if (!y) return true; if (host) return false; if (y.g) { y.all(NET.forget); y.remove(); } else y.drop(); return true; };
+  if (okN(a.p, 7)) { i.pose = unpk(a.p); const v = okN(a.v, 3) ? a.v : [0, 0, 0]; i.drop(v); if (a.sl) { i.sleep = true; i.v = [0, 0, 0]; } i.sync(); return true; }
+  if (a.b !== undefined) { const c = NET.boxOf(a.b), s = c && (Object.hasOwn(c.socks, a.k) ? c.socks[a.k] : NET.mkSock(c, String(a.k))); if (!s || !room(s)) return false; if (isBody(c) && i.d.long) s.max = .3; s.item = i; i.sock = s; i.place(); return true; }
+  const o = typeof a.g === 'string' && NET.gid.get(a.g); if (!o) return false; if (a.at) { if (o.d.k !== 'pack' || !okN(a.at, 7) || i.d.k === 'pack') return false; tubPut(o, i, loadPose(a.at)); return true; }
+  const s = Object.hasOwn(o.socks, a.k) && o.socks[a.k]; if (!s || !room(s)) return false; s.put(i, s.att ? railKeep(o.d, a.k, a.z) : 0); return true;
+};
+NET.IN.pt = (m, q, p) => {
+  const host = !NET.joined(); if (host && !q || !m.o || !m.a) return; if (NET.raid && !NET.on) return void NET.early.push(['pt', [m, q, p]]); if (!inRaid() || !NET.on) { if (host) NET.all({ ...m, i: q.id }, false, q.id); return; }
+  const i = Item.load(m.o); if (!i) return; Item.spare = []; const gs = []; let bad = false; i.all(x => { if (typeof x.g !== 'string' || x.g.length > 40) bad = true; else gs.push(x.g); }); if (bad) return;
+  if (host) { if (gs.some(g => !g.startsWith(q.id + '.') || NET.taken.has(g) || NET.gid.has(g))) return; const ok = putAt(i, m.a); if (!ok) { const c = m.a.b !== undefined && NET.boxOf(m.a.b), at = c ? V.add(c.at(), [0, .15, 0]) : V.add(q.pos, [-Math.sin(q.yaw) * .4, .9, -Math.cos(q.yaw) * .4]); putAt(i, { p: pk(Pose.mk(at)) }); } i.all(x => known(x, x.g, q.id)); if (ok) NET.all({ ...m, i: q.id }, false, q.id); else NET.all({ t: 'pt', i: q.id, x: 1, o: savedAs(i), a: NET.lies(i) }); return; }
+  if (gs.some(g => NET.pend.has(g))) return; for (const g of gs) { const y = NET.gid.get(g); if (!y) continue; y.all(NET.forget); y.remove(); } const by = isCode(m.i) ? m.i : NET.host; if (putAt(i, m.a)) i.all(x => known(x, x.g, by)); else i.all(x => { x.g = null; });
+};
+NET.IN.mv = m => { const i = inRaid() && NET.gid.get(m.g); if (!i || i.sock || !okN(m.p, 7) || moved(i)) return; i.pose = unpk(m.p); i.v = [0, 0, 0]; i.sleep = true; i.told = true; i.lit = 0; i.sync(); };
+NET.IN.bx = m => { const c = inRaid() && NET.boxOf(m.b); if (!c) return; if (m.o !== undefined && !isBody(c) && c.t !== m.o) { c.t = m.o ? 1 : 0; c.was = true; A.play('lid', c.at(), { vol: .6 }); } if (m.r) c.robbed = true; c.nsig = NET.lidSig(c); };
+
+/* ---- the line breaks: the others go on in a world of their own ---- */
+/* what somebody put down goes on lying in his world, so it cannot stay in this one as well */
+NET.apart = ok => { if (!NET.on) return; if (inRaid() && !duelOn()) for (const i of [...NET.gid.values()]) if (i.gby && !ok(i.gby)) { i.all(NET.forget); i.remove(); } };
+NET.settleUp = () => { if (NET.pend.size) { const L = [...NET.pend.keys()]; NET.gone(L); } NET.on = false; NET.early = []; NET.gid = new Map(); NET.pend = new Map(); };
+
+/* ---- the kit that waits in the save while a raid is on ----
+   Whoever closes the game in a raid gets it back. A piece he has put down out there is no longer part of it: it may be in a friend's hands by now */
+NET.myKit = () => {
+  NET.kitOn = !duelOn(); if (!NET.kitOn) return; S.body = P.save(); const walk = (i, o, k) => { const n = o[k]; i.kit = n && n.id === i.id ? { o, k, n } : null; if (i.kit && n.s) for (const s in i.socks) if (i.socks[s].item) walk(i.socks[s].item, n.s, s); }; const used = new Set(); let h = 0;
+  for (const k in P.socks) if (P.socks[k].item) { used.add(k); walk(P.socks[k].item, S.body, k); } for (const s of ['r', 'l']) { const i = P.hands[s].item; if (!i) continue; const k = i.home && !used.has(i.home.name) ? i.home.name : null; if (k) { used.add(k); walk(i, S.body, k); } else walk(i, S.body._h, h++); }
+};
+NET.offKit = x => { const k = x.kit; if (!NET.kitOn || !k || k.out) return; k.out = true; if (Array.isArray(k.o)) k.o[k.k] = null; else delete k.o[k.k]; NET.kitT = NET.kitT || now() + .25; };
+NET.backInKit = x => { const k = x.kit; if (!NET.kitOn || !k || !k.out) return; k.out = false; k.o[k.k] = k.n; NET.kitT = NET.kitT || now() + .25; };
+NET.keepKit = () => { if (!NET.kitT) return; NET.kitT = 0; if (NET.kitOn && G.mode === 'raid') store.set(JSON.stringify(S)); };
+addEventListener('pagehide', () => NET.keepKit());
 </script>
 <script>
 /* ============================================================
@@ -7846,7 +7943,7 @@ NET.duelGone = (id, bye, host) => { if (!duelOn() || G.raid.over) return; const 
 function duelDown(why) {
   const r = G.raid, D = r.duel; if (r.over) { if (!P.dead) P.hp = Math.max(1, P.hp); return; } if (P.dead) return; P.dead = true; P.hp = 0; P.busy = null; P.down = 0; const q = P.hitBy && P.hitBy.mate ? P.hitBy.id : 0, L = P.last || { p: V.add(P.pos, [0, 1.2, 0]), v: [0, 0, 1], f: 12 }, c = {}; let n = 0;
   for (const h of ['r', 'l']) { const i = P.hands[h].item; if (i) i.drop([0, .5, 0]); P.hands[h].grab = null; } for (const k of ['primary', 'sling', 'pack']) { const i = P.socks[k].item; if (i) { i.place(); i.drop([rnd(-.5, .5), .4, rnd(-.5, .5)]); } } // what was in the hands and on the back falls beside the body, the rest can be found on it
-  for (const k in P.socks) { const i = P.socks[k].item; if (!i) continue; if (['armor', 'helmet', 'rig', 'ears'].includes(k)) c[k] = i.save(); else if (n < 9) c['s' + n++] = i.save(); }
+  for (const k in P.socks) { const i = P.socks[k].item; if (!i) continue; const worn = ['armor', 'helmet', 'rig', 'ears'].includes(k); if (!worn && n > 8) continue; i.all(x => { x.g = NET.code + '.' + ++NET.lno; }); c[worn ? k : 's' + n++] = savedAs(i); i.all(x => { x.g = null; }); }
   duelOut(NET.code, 'dead', q); D.t1 = now(); D.why = why; NET.all({ t: 'out', y: 'dead', by: q, p: L.p.map(r2), v: L.v.map(r3), f: r2(L.f), c }); A.play('boom', null, { vol: .25, rate: .6 }); notify(q ? `${D.who[q] || 'A friend'} got you` : 'You are dead', 'bad');
 }
 /* giving up counts as losing */
@@ -7861,7 +7958,7 @@ function bank() { try { const o = JSON.parse(store.get()); if (o && o.v === 1) {
 const signed = n => (n > 0 ? '+' : n < 0 ? '-' : '') + fmt(Math.abs(n));
 function* duelEnd(res) { const D = G.raid.duel; if (res === 'win') { A.play('level'); notify(`You won: ${signed(D.cash)} chronium`, 'good'); } else notify(res === 'tie' ? 'A tie. No money changes hands' : res === 'off' ? 'Match called off. No money changes hands' : `You lost: ${signed(D.cash)} chronium`, res === 'lose' ? 'bad' : 'hint'); yield* wait(res === 'win' ? 3.6 : 2.8); yield* fade(1, 1.2); duelHome(res); yield; yield* fade(0, 1.2); G.fade = 0; }
 function duelHome(res) {
-  const r = G.raid, D = r.duel, st = G.stats, R0 = S.rec; R0.shots += st.shots; R0.hits += st.hits; R0.heads += st.heads; R0.far = Math.max(R0.far || 0, st.far); NET.raid = null; for (const m of G.mates) { m.raid = false; m.foe = false; m.gone = false; m.dress(); }
+  const r = G.raid, D = r.duel, st = G.stats, R0 = S.rec; R0.shots += st.shots; R0.hits += st.hits; R0.heads += st.heads; R0.far = Math.max(R0.far || 0, st.far); NET.settleUp(); NET.raid = null; for (const m of G.mates) { m.raid = false; m.foe = false; m.gone = false; m.dress(); }
   PC.report = { duel: res, cash: D.cash, why: D.why, time: Math.min(DUEL.time, now() - D.t0), who: D.ids.map(i => [i === NET.code ? `${D.who[i]} (you)` : D.who[i], (D.out.get(i) || {}).y || (i === NET.code || D.won ? 'last' : ''), (D.out.get(i) || {}).by, i]), names: D.who, kills: st.kills, acc: st.shots ? Math.round(st.hits / st.shots * 100) + '%' : 'no shots fired' }; PC.tab = 'deploy'; G.arm = 0; P.strip(); G.raid = null; enterHub(); Item.spare = []; P.load(D.kit || S.body || {}); for (const i of Item.spare) { i.detach(); storeAway(i) || putDown(i); } Item.spare = []; saveGame();
 }
 /* closing the page in the middle of a match is leaving it: the others see it, and it counts as lost */
@@ -8276,6 +8373,6 @@ function wireInput() {
 }
 if (LIFT.app && navigator.xr) LIFT.go(boot); else boot();
 </script>
-<script>if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline copy', e.message));</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') { const had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && G.mode === 'title' && !XR.session && !LIFT.s) location.reload(); /* a new version has arrived and nobody is playing yet */ }); navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline copy', e.message)); }</script>
 </body>
 </html>
