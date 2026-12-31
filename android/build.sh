@@ -43,6 +43,10 @@ grep -q 'v2 scheme (APK Signature Scheme v2): true' <<< "$REPORT" || stop "The a
 HAVE=$(sed -n 's/.*certificate SHA-256 digest: //p' <<< "$REPORT" | head -n 1 | tr '[:upper:]' '[:lower:]')
 WANT=$(grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' .well-known/assetlinks.json | tr -d ':' | tr '[:upper:]' '[:lower:]')
 [ "$HAVE" = "$WANT" ] || stop "The key does not belong to this game: .well-known/assetlinks.json names another one."
+# Meta's security check refuses apps that let their private data be backed up
+"$TOOLS/aapt2" dump xmltree --file AndroidManifest.xml harrow-zone.apk > manifest.txt
+grep -E 'allowBackup.*=false' manifest.txt || stop "Backups are still switched on in the app file."
+rm -f manifest.txt
 "$TOOLS/aapt2" dump badging harrow-zone.apk | grep -E '^(package|minSdkVersion|targetSdkVersion|sdkVersion|application-label:)' || true
 
 # 5. The headset opens the app only when the website is up and names this key
